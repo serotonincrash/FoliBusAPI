@@ -41,8 +41,7 @@ public extension FoliClient {
     /// - Throws: `Foli.APIError` if the request fails.
     func fetchCancellations() async throws -> [Foli.TripCancellation] {
         try await dedup.performDeduplicated(forKey: .alertCancellations) { [self] in
-            let response = try await requestAlerts("/alerts/cancellations", as: Foli.AlertsResponse.self)
-            return response.cancellations
+            try await requestAlerts("/alerts/cancellations", as: Foli.CancellationList.self).cancellations
         }
     }
     
@@ -54,5 +53,23 @@ public extension FoliClient {
     /// - Throws: `Foli.APIError` if the request fails.
     func fetchAlertCategories() async throws -> [Foli.AlertCategory] {
         try await requestAlerts("/alerts/categories", as: [Foli.AlertCategory].self)
+    }
+}
+
+// MARK: - Cancellations Payload
+
+extension Foli {
+    /// The `/alerts/cancellations` body. Unlike `/alerts/messages`, the endpoint
+    /// returns a bare array; the wrapped `/alerts` shape is accepted too.
+    struct CancellationList: Decodable, Sendable {
+        let cancellations: [TripCancellation]
+
+        init(from decoder: Decoder) throws {
+            if (try? decoder.unkeyedContainer()) != nil {
+                cancellations = try [TripCancellation](from: decoder)
+            } else {
+                cancellations = try AlertsResponse(from: decoder).cancellations
+            }
+        }
     }
 }
