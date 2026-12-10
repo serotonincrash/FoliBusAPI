@@ -110,4 +110,49 @@ struct ResponseWrapperTests {
         }
     }
 
+    @Test("vehicle monitoring reads an empty vehicles array as no vehicles")
+    func vehicleMonitoringEmptyArrayDecodesAsNoVehicles() throws {
+        let json = """
+        {
+          "sys": "VM",
+          "status": "OK",
+          "servertime": 1433246786,
+          "result": {
+            "responsetimestamp": 1433246786,
+            "producerref": "Foli",
+            "responsemessageidentifier": "vm-test",
+            "status": true,
+            "moredata": false,
+            "vehicles": []
+          }
+        }
+        """.data(using: .utf8)!
+
+        let decoded = try JSONDecoder().decode(Foli.VehicleMonitoringResponse.self, from: json)
+        #expect(decoded.isValid)
+        #expect(decoded.result.vehicles.isEmpty)
+    }
+
+    @Test("vehicle monitoring rejects a non-empty vehicles array")
+    func vehicleMonitoringNonEmptyArrayThrows() {
+        let json = """
+        {
+          "sys": "VM",
+          "status": "OK",
+          "servertime": 1433246786,
+          "result": {
+            "responsetimestamp": 1433246786,
+            "producerref": "Foli",
+            "responsemessageidentifier": "vm-test",
+            "status": true,
+            "moredata": false,
+            "vehicles": [{}]
+          }
+        }
+        """.data(using: .utf8)!
+
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(Foli.VehicleMonitoringResponse.self, from: json)
+        }
+    }
 }
