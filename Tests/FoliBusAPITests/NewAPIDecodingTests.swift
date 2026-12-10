@@ -273,7 +273,7 @@ struct AlertsDecodingTests {
         #expect(message.header == "Test header")
         #expect(message.message == "Test message content")
         #expect(message.cause == "OTHER_CAUSE")
-        #expect(message.effect == "DETOUR")
+        #expect(message.effect == .detour)
         #expect(message.isActive == true)
         #expect(message.affectedRoutes.contains("97"))
     }
@@ -333,6 +333,29 @@ struct AlertsDecodingTests {
 
         #expect(alert.isActive == true)
         #expect(alert.isHighPriority == false) // priority 1000 > 100
+    }
+
+    @Test("Alert effect decodes every documented code and round-trips its raw value")
+    func alertEffectDecodesDocumentedCodes() throws {
+        let codes: [(String, Foli.Alert.Effect)] = [
+            ("NO_SERVICE", .noService), ("REDUCED_SERVICE", .reducedService),
+            ("SIGNIFICANT_DELAYS", .significantDelays), ("DETOUR", .detour),
+            ("ADDITIONAL_SERVICE", .additionalService), ("MODIFIED_SERVICE", .modifiedService),
+            ("OTHER_EFFECT", .otherEffect), ("UNKNOWN_EFFECT", .unknownEffect), ("STOP_MOVED", .stopMoved),
+        ]
+        for (code, effect) in codes {
+            let decoded = try JSONDecoder().decode(Foli.Alert.Effect.self, from: Data("\"\(code)\"".utf8))
+            #expect(decoded == effect)
+            #expect(decoded.rawValue == code)
+        }
+    }
+
+    @Test("Alert effect keeps an unrecognized code and encodes it back unchanged")
+    func alertEffectKeepsUnrecognizedCode() throws {
+        let decoded = try JSONDecoder().decode(Foli.Alert.Effect.self, from: Data(#""ACCESSIBILITY_ISSUE""#.utf8))
+        #expect(decoded == .unknown("ACCESSIBILITY_ISSUE"))
+        let encoded = try JSONEncoder().encode(decoded)
+        #expect(String(decoding: encoded, as: UTF8.self) == #""ACCESSIBILITY_ISSUE""#)
     }
 }
 

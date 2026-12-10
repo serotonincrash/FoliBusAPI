@@ -331,8 +331,51 @@ struct EndpointCompatibilityTests {
         #expect(requests.first?.url?.absoluteString == "https://data.foli.fi/alerts/messages")
     }
 
-    @Test("fetchCancellations requests alerts cancellations path")
+    /// The live endpoint returns a bare array (`[]` when there are none).
+    @Test("fetchCancellations requests alerts cancellations path and decodes its bare array")
     func fetchCancellationsUsesCancellationsPath() async throws {
+        let payload = #"""
+        [
+          {
+            "icon": "BUS",
+            "line": "2A",
+            "cause": "UNKNOWN_CAUSE",
+            "stops": [
+              { "stop": "1651", "arrival": 1587723300, "isactive": true },
+              { "stop": "592", "arrival": 1587725435, "isactive": false }
+            ],
+            "priority": 1200,
+            "departure": 1587723300
+          }
+        ]
+        """#.data(using: .utf8)!
+        let transport = MockTransport { request in
+            try makeDataResponse(for: request, data: payload)
+        }
+
+        let client = try FoliClient(transport: transport, cacheBehavior: .noCache)
+        let cancellations = try await client.fetchCancellations()
+        let requests = await transport.requests()
+
+        #expect(requests.count == 1)
+        #expect(requests.first?.url?.absoluteString == "https://data.foli.fi/alerts/cancellations")
+        #expect(cancellations.count == 1)
+        #expect(cancellations.first?.line == "2A")
+        #expect(cancellations.first?.departure == 1587723300)
+        #expect(cancellations.first?.stops.map(\.stop) == ["1651", "592"])
+    }
+
+    @Test("fetchCancellations decodes an empty bare array")
+    func fetchCancellationsDecodesEmptyArray() async throws {
+        let transport = MockTransport { request in
+            try makeDataResponse(for: request, data: Data("[]".utf8))
+        }
+        let client = try FoliClient(transport: transport, cacheBehavior: .noCache)
+        #expect(try await client.fetchCancellations().isEmpty)
+    }
+
+    @Test("fetchCancellations still accepts the wrapped alerts shape")
+    func fetchCancellationsAcceptsWrappedShape() async throws {
         let payload = #"""
         {
           "servertime": 1672531200,
@@ -343,13 +386,7 @@ struct EndpointCompatibilityTests {
               "icon": "cancel",
               "cause": "UNKNOWN_CAUSE",
               "departure": 1672531200,
-              "stops": [
-                {
-                  "stop": "123",
-                  "arrival": 1672531800,
-                  "isactive": true
-                }
-              ],
+              "stops": [{ "stop": "123", "arrival": 1672531800, "isactive": true }],
               "priority": 100
             }
           ],
@@ -360,13 +397,8 @@ struct EndpointCompatibilityTests {
         let transport = MockTransport { request in
             try makeDataResponse(for: request, data: payload)
         }
-
         let client = try FoliClient(transport: transport, cacheBehavior: .noCache)
-        _ = try await client.fetchCancellations()
-        let requests = await transport.requests()
-
-        #expect(requests.count == 1)
-        #expect(requests.first?.url?.absoluteString == "https://data.foli.fi/alerts/cancellations")
+        #expect(try await client.fetchCancellations().map(\.line) == ["1"])
     }
 
     @Test("fetchAlertCategories requests alerts categories path")

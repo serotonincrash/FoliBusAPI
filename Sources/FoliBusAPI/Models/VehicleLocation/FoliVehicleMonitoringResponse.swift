@@ -127,6 +127,26 @@ extension Foli {
             self.vehicles = vehicles
         }
         
+        /// Decodes the result, reading an empty `vehicles` array as no vehicles:
+        /// with no buses on the road the feed may send `[]` instead of `{}`.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            responseTimestamp = try container.decode(TimeInterval.self, forKey: .responseTimestamp)
+            producerRef = try container.decode(String.self, forKey: .producerRef)
+            responseMessageIdentifier = try container.decode(String.self, forKey: .responseMessageIdentifier)
+            isSuccess = try container.decode(Bool.self, forKey: .isSuccess)
+            moreData = try container.decode(Bool.self, forKey: .moreData)
+            if var list = try? container.nestedUnkeyedContainer(forKey: .vehicles) {
+                guard list.isAtEnd else {
+                    throw DecodingError.dataCorruptedError(
+                        in: list, debugDescription: "Expected vehicles keyed by vehicle reference, found a non-empty array")
+                }
+                vehicles = [:]
+            } else {
+                vehicles = try container.decode([String: Foli.VehicleLocation].self, forKey: .vehicles)
+            }
+        }
+
         /// Convert response timestamp to Date
         var responseDate: Date {
             Date(timeIntervalSince1970: responseTimestamp)
