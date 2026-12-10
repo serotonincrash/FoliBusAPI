@@ -11,8 +11,8 @@ public extension Foli {
         public let icon: Icon
         /// GTFS-RT cause code for the service disruption
         public let cause: String
-        /// GTFS-RT effect code describing the impact
-        public let effect: String
+        /// GTFS-RT effect describing the impact, such as ``Effect/noService`` or ``Effect/detour``
+        public let effect: Effect
         /// Optional message header (max 64 characters)
         public let header: String?
         /// Main message content (max 300 characters) - works standalone
@@ -88,6 +88,73 @@ public extension Foli {
             }
         }
         
+        /// GTFS-RT effect of an alert, decoded from Föli's effect code.
+        ///
+        /// Föli's alerts documentation lists the codes without describing them;
+        /// they are the GTFS-Realtime `Alert.Effect` values.
+        public enum Effect: RawRepresentable, Codable, Sendable, Equatable, Hashable {
+            /// `NO_SERVICE`: the affected routes or stops are not served.
+            case noService
+            /// `REDUCED_SERVICE`
+            case reducedService
+            /// `SIGNIFICANT_DELAYS`
+            case significantDelays
+            /// `DETOUR`: vehicles run a diversion; skipped stops are not listed.
+            case detour
+            /// `ADDITIONAL_SERVICE`
+            case additionalService
+            /// `MODIFIED_SERVICE`
+            case modifiedService
+            /// `OTHER_EFFECT`
+            case otherEffect
+            /// `UNKNOWN_EFFECT`: Föli's own code for an unspecified effect.
+            case unknownEffect
+            /// `STOP_MOVED`
+            case stopMoved
+            /// A code this package version doesn't recognize, kept as sent.
+            case unknown(String)
+
+            public var rawValue: String {
+                switch self {
+                case .noService: return "NO_SERVICE"
+                case .reducedService: return "REDUCED_SERVICE"
+                case .significantDelays: return "SIGNIFICANT_DELAYS"
+                case .detour: return "DETOUR"
+                case .additionalService: return "ADDITIONAL_SERVICE"
+                case .modifiedService: return "MODIFIED_SERVICE"
+                case .otherEffect: return "OTHER_EFFECT"
+                case .unknownEffect: return "UNKNOWN_EFFECT"
+                case .stopMoved: return "STOP_MOVED"
+                case .unknown(let value): return value
+                }
+            }
+
+            public init(rawValue: String) {
+                switch rawValue {
+                case "NO_SERVICE": self = .noService
+                case "REDUCED_SERVICE": self = .reducedService
+                case "SIGNIFICANT_DELAYS": self = .significantDelays
+                case "DETOUR": self = .detour
+                case "ADDITIONAL_SERVICE": self = .additionalService
+                case "MODIFIED_SERVICE": self = .modifiedService
+                case "OTHER_EFFECT": self = .otherEffect
+                case "UNKNOWN_EFFECT": self = .unknownEffect
+                case "STOP_MOVED": self = .stopMoved
+                default: self = .unknown(rawValue)
+                }
+            }
+
+            public init(from decoder: Decoder) throws {
+                let container = try decoder.singleValueContainer()
+                self.init(rawValue: try container.decode(String.self))
+            }
+
+            public func encode(to encoder: Encoder) throws {
+                var container = encoder.singleValueContainer()
+                try container.encode(rawValue)
+            }
+        }
+
         private enum CodingKeys: String, CodingKey {
             case messageId = "message_id"
             case icon
@@ -117,7 +184,7 @@ public extension Foli {
         ///   - messageId: Unique identifier for the alert message.
         ///   - icon: Icon recommendation.
         ///   - cause: GTFS-RT cause code for the service disruption.
-        ///   - effect: GTFS-RT effect code describing the impact.
+        ///   - effect: GTFS-RT effect describing the impact.
         ///   - header: Optional message header (max 64 characters).
         ///   - message: Main message content (max 300 characters).
         ///   - information: Additional information that complements the message.
@@ -138,7 +205,7 @@ public extension Foli {
             messageId: Int,
             icon: Icon,
             cause: String,
-            effect: String,
+            effect: Effect,
             header: String? = nil,
             message: String,
             information: String? = nil,
